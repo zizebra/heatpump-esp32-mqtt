@@ -31,7 +31,14 @@ Serial.println("Initializing OTA Endpoint.");
   
   ArduinoOTA.setHostname(HARDWARE_HOSTNAME);
 
-  // No authentication by default
+  // Refuse to expose the firmware-update service with the checked-in
+  // default (or an empty/short) password. OTA stays disabled until the
+  // installer sets a unique OTA_PASSWORD in my_config.h.
+  if (strcmp(OTA_PASSWORD, "set-a-new-ota-password") == 0 || strlen(OTA_PASSWORD) < 12) {
+    Serial.println("OTA disabled: OTA_PASSWORD is the default value or shorter than 12 characters. Set a unique password in my_config.h.");
+    return;
+  }
+
   ArduinoOTA.setPassword(OTA_PASSWORD);
 
   // Password can be set with it's md5 value as well
