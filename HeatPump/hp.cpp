@@ -98,18 +98,36 @@ namespace hp
                 return true;
             }
             
-           char buffer[sizeof(frame)*10 + 1];
-           char *ptr = &buffer[0];
-            for (byte i = 0; i < sender::frameCnt ; i++)
-                { 
-                  if (ptr != &buffer[0])
-                      {
-                        *ptr++ = ':';
-                      }
-                ptr += sprintf(ptr, "%02X", frame[i]);     
-                                     
-               }
-            
+            // Each byte is rendered as "XX" followed by ':' or the terminating NUL (3 chars).
+            // The size is derived from MAX_FRAME_SIZE, not from the decayed pointer parameter.
+            char buffer[MAX_FRAME_SIZE * 3 + 1];
+            buffer[0] = '\0';
+
+            // Snapshot and clamp the byte count so it can never exceed the frame storage.
+            uint8_t count = sender::frameCnt;
+            if (count > MAX_FRAME_SIZE)
+            {
+                count = MAX_FRAME_SIZE;
+            }
+            if (count == 0)
+            {
+                // Nothing was captured: do not publish or print an empty/unterminated string.
+                return false;
+            }
+
+            size_t used = 0;
+            for (uint8_t i = 0; i < count; i++)
+            {
+                int written = snprintf(buffer + used, sizeof(buffer) - used,
+                                       (i == 0) ? "%02X" : ":%02X", frame[i]);
+                if (written < 0 || (size_t)written >= sizeof(buffer) - used)
+                {
+                    break;
+                }
+                used += (size_t)written;
+            }
+            buffer[sizeof(buffer) - 1] = '\0';
+
             mqtt::publishOwn( MQTT_UKNOWN_FRAME,buffer);
             debugD("UNKNOWN MESSAGE! %s ",buffer );
                      
